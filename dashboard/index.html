@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nijhuis DMI Dataspace</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #1a1d27; --border: #2a2d3e; --accent: #1D2D50;
+    --green: #4A6741; --orange: #B85C38; --amber: #B8892A; --blue: #1D2D50;
+    --text: #e2e8f0; --muted: #8892a4; --white: #ffffff;
+    --spatial: #4A6741; --quantities: #1D2D50; --materials: #B85C38; --compliance: #B8892A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+
+  
+  header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 16px; font-weight: 700; color: var(--white); }
+  .logo span { color: #64b5f6; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block; margin-right: 6px; }
+  .status-dot.ok { background: #22c55e; }
+  #status-text { color: var(--muted); font-size: 12px; }
+
+  
+  nav { display: flex; gap: 0; background: var(--panel); border-bottom: 1px solid var(--border); padding: 0 24px; overflow-x: auto; }
+  nav button { background: none; border: none; color: var(--muted); padding: 12px 20px; cursor: pointer;
+    font-size: 13px; border-bottom: 2px solid transparent; white-space: nowrap; transition: all .2s; }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: #64b5f6; border-bottom-color: #64b5f6; }
+
+  
+  main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+  
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px;
+    border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .15s; }
+  .btn-primary { background: #1e40af; color: white; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { filter: brightness(1.1); }
+  .btn-orange { background: var(--orange); color: white; }
+  .btn-amber { background: var(--amber); color: white; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: #64b5f6; color: #64b5f6; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  
+  #event-log { font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace; font-size: 12px;
+    max-height: 420px; overflow-y: auto; scroll-behavior: smooth; }
+  .event { padding: 5px 8px; border-radius: 4px; margin: 2px 0; display: flex; gap: 10px; align-items: flex-start; }
+  .event-ts { color: var(--muted); min-width: 90px; flex-shrink: 0; font-size: 11px; }
+  .event-type { min-width: 120px; flex-shrink: 0; }
+  .event-body { color: var(--text); word-break: break-all; }
+  .event.step { border-left: 3px solid #64b5f6; background: rgba(100,181,246,.05); }
+  .event.step_done { border-left: 3px solid #22c55e; background: rgba(34,197,94,.05); }
+  .event.step_error { border-left: 3px solid #ef4444; background: rgba(239,68,68,.05); }
+  .event.external { border-left: 3px solid #a78bfa; background: rgba(167,139,250,.05); }
+  .event.connected { border-left: 3px solid #22c55e; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+  .badge-blue { background: #1e3a5f; color: #64b5f6; }
+  .badge-green { background: #14532d; color: #86efac; }
+  .badge-red { background: #450a0a; color: #fca5a5; }
+  .badge-purple { background: #3b0764; color: #d8b4fe; }
+  .badge-amber { background: #451a03; color: #fcd34d; }
+
+  
+  .graph-card { border-radius: 8px; padding: 16px; position: relative; overflow: hidden; }
+  .graph-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+  .graph-card.spatial::before { background: var(--spatial); }
+  .graph-card.quantities::before { background: var(--quantities); }
+  .graph-card.materials::before { background: var(--materials); }
+  .graph-card.compliance::before { background: var(--compliance); }
+  .triple-count { font-size: 32px; font-weight: 700; margin: 8px 0; }
+  .role-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .role-tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+  .role-tag.allowed { background: #14532d; color: #86efac; }
+  .role-tag.blocked { background: #450a0a; color: #fca5a5; }
+
+  
+  .triple-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; }
+  .triple-table th { background: #1e2235; color: var(--muted); padding: 6px 8px; text-align: left; }
+  .triple-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); word-break: break-all; max-width: 300px; }
+  .triple-table tr:hover td { background: rgba(255,255,255,.03); }
+
+  
+  .role-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .role-btn { padding: 10px 20px; border-radius: 8px; border: 2px solid var(--border);
+    background: var(--panel); color: var(--text); cursor: pointer; transition: all .2s; font-size: 13px; }
+  .role-btn:hover { border-color: #64b5f6; }
+  .role-btn.selected { border-color: #64b5f6; background: rgba(100,181,246,.1); color: #64b5f6; }
+  .flow-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
+  .flow-step { background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; text-align: center; transition: all .3s; }
+  .flow-step.active { border-color: #64b5f6; background: rgba(100,181,246,.08); }
+  .flow-step.done { border-color: #22c55e; background: rgba(34,197,94,.05); }
+  .flow-step.error { border-color: #ef4444; background: rgba(239,68,68,.05); }
+  .step-num { font-size: 20px; font-weight: 700; color: var(--muted); }
+  .step-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  #sim-result { font-family: monospace; font-size: 12px; white-space: pre-wrap;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; max-height: 320px; overflow-y: auto; }
+
+  
+  .ext-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .ext-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,.02); }
+  .ext-body { padding: 16px; }
+  .ext-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+  .ext-status.idle { background: #1e2235; color: var(--muted); }
+  .ext-status.loading { background: #1e3a5f; color: #64b5f6; }
+  .ext-status.ok { background: #14532d; color: #86efac; }
+  .ext-status.error { background: #450a0a; color: #fca5a5; }
+  .json-view { font-family: monospace; font-size: 11px; white-space: pre-wrap;
+    background: var(--bg); padding: 10px; border-radius: 4px; max-height: 220px; overflow-y: auto;
+    color: #a5f3fc; border: 1px solid var(--border); display: none; }
+
+  
+  .ishare-step { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+  .ishare-step-header { padding: 12px 16px; background: rgba(255,255,255,.02);
+    display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .ishare-step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--blue);
+    color: white; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .ishare-step-body { padding: 12px 16px; display: none; }
+  .ishare-step-body.open { display: block; }
+  .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 10px 12px; font-family: monospace; font-size: 11px; color: #a5f3fc;
+    white-space: pre; overflow-x: auto; }
+
+  
+  .stat-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #1e2235; color: #94a3b8; }
+  select { background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border);
+    border-top-color: #64b5f6; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { color: var(--muted); text-align: center; padding: 32px; font-size: 13px; }
+  h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .sep { margin: 16px 0; border: none; border-top: 1px solid var(--border); }
+</style>
+
+<style id="fiori-theme">
+/* =========================================================
+   SAP Fiori-inspired theme
+   Visual layer only — existing functionality and JS preserved.
+   ========================================================= */
+:root{
+  --bg:#f5f6f7;
+  --panel:#ffffff;
+  --panel-2:#f7f8f9;
+  --border:#d9dfe3;
+  --accent:#0a6ed1;
+  --blue:#0a6ed1;
+  --green:#107e3e;
+  --orange:#e9730c;
+  --amber:#df6e0c;
+  --red:#bb0000;
+  --text:#1d2d3e;
+  --muted:#5f6b77;
+  --white:#ffffff;
+  --spatial:#107e3e;
+  --quantities:#0a6ed1;
+  --materials:#c35500;
+  --compliance:#df6e0c;
+  --shadow:0 1px 4px rgba(0,0,0,.12);
+  --shadow-hover:0 3px 10px rgba(0,0,0,.16);
+}
+
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{
+  background:var(--bg)!important;
+  color:var(--text)!important;
+  font-family:"72","Segoe UI",Arial,sans-serif!important;
+  font-size:14px!important;
+  line-height:1.45;
+}
+
+/* Fiori shell bar */
+header{
+  height:56px!important;
+  padding:0 24px!important;
+  background:#ffffff!important;
+  border-bottom:1px solid #cfd6dc!important;
+  box-shadow:0 1px 3px rgba(0,0,0,.08)!important;
+}
+.logo{
+  font-size:18px!important;
+  font-weight:600!important;
+  color:#1d2d3e!important;
+  letter-spacing:0!important;
+}
+.logo span{color:var(--accent)!important}
+#status-text{color:#475b6b!important;font-size:13px!important}
+.status-dot{
+  width:9px!important;height:9px!important;
+  background:#bb0000!important;
+}
+.status-dot.ok{background:#107e3e!important}
+#fuseki-badge{
+  background:#eef1f2!important;
+  color:#475b6b!important;
+  border:1px solid #d9dfe3;
+  border-radius:4px!important;
+  padding:4px 9px!important;
+}
+
+/* Fiori-style tab/navigation bar */
+nav{
+  background:#ffffff!important;
+  border-bottom:1px solid #d9dfe3!important;
+  padding:0 24px!important;
+  box-shadow:none!important;
+}
+nav button{
+  position:relative;
+  background:transparent!important;
+  color:#475b6b!important;
+  padding:14px 18px!important;
+  font-size:14px!important;
+  font-weight:500!important;
+  border:0!important;
+  border-bottom:3px solid transparent!important;
+  transition:background .15s,color .15s!important;
+}
+nav button:hover{
+  color:#0a6ed1!important;
+  background:#f3f8fd!important;
+}
+nav button.active{
+  color:#0a6ed1!important;
+  border-bottom-color:#0a6ed1!important;
+  background:#fff!important;
+}
+
+/* Main content */
+main{
+  max-width:1440px!important;
+  padding:24px!important;
+}
+h2,h3{
+  color:#1d2d3e!important;
+}
+h3{
+  font-size:18px!important;
+  font-weight:600!important;
+  margin-bottom:16px!important;
+}
+
+/* Cards / panels */
+.card,.panel,.ext-card{
+  background:#fff!important;
+  border:1px solid #d9dfe3!important;
+  border-radius:8px!important;
+  box-shadow:var(--shadow)!important;
+}
+.card{
+  padding:20px!important;
+  margin-bottom:16px!important;
+}
+.card-title{
+  color:#475b6b!important;
+  font-size:12px!important;
+  font-weight:600!important;
+  text-transform:none!important;
+  letter-spacing:.02em!important;
+  margin-bottom:14px!important;
+}
+.card:hover,.ext-card:hover{
+  box-shadow:var(--shadow-hover)!important;
+}
+
+/* Buttons */
+.btn{
+  min-height:36px;
+  border-radius:4px!important;
+  padding:8px 16px!important;
+  font-size:14px!important;
+  font-weight:600!important;
+  box-shadow:none!important;
+}
+.btn-primary{
+  background:#0a6ed1!important;
+  color:#fff!important;
+}
+.btn-primary:hover{background:#085caf!important}
+.btn-green{
+  background:#107e3e!important;
+  color:#fff!important;
+}
+.btn-green:hover{background:#0b6b35!important}
+.btn-orange,.btn-amber{
+  background:#e9730c!important;
+  color:#fff!important;
+}
+.btn-outline{
+  background:#fff!important;
+  color:#1d2d3e!important;
+  border:1px solid #89919a!important;
+}
+.btn-outline:hover{
+  border-color:#0a6ed1!important;
+  color:#0a6ed1!important;
+  background:#f3f8fd!important;
+}
+.btn-sm{
+  min-height:32px!important;
+  padding:6px 12px!important;
+  font-size:13px!important;
+}
+
+/* Status tags / badges */
+.tag{
+  background:#eef1f2!important;
+  color:#475b6b!important;
+  border:1px solid #d9dfe3;
+  border-radius:4px!important;
+}
+.badge{
+  border-radius:12px!important;
+  padding:3px 9px!important;
+}
+.badge-blue{background:#e5f0fa!important;color:#0a6ed1!important}
+.badge-green{background:#e5f4e9!important;color:#107e3e!important}
+.badge-red{background:#fbeaea!important;color:#bb0000!important}
+.badge-purple{background:#f1eafa!important;color:#6a3da5!important}
+.badge-amber{background:#fff0df!important;color:#c35500!important}
+
+/* KPI / graph cards */
+.graph-card{
+  background:#fff!important;
+  border:1px solid #d9dfe3!important;
+  border-radius:8px!important;
+  min-height:145px;
+}
+.graph-card::before{height:4px!important}
+.triple-count{
+  font-size:30px!important;
+  font-weight:700!important;
+  color:#1d2d3e!important;
+}
+.graph-card.spatial .triple-count{color:#107e3e!important}
+.graph-card.quantities .triple-count{color:#0a6ed1!important}
+.graph-card.materials .triple-count{color:#c35500!important}
+.graph-card.compliance .triple-count{color:#df6e0c!important}
+.role-tag{
+  border-radius:12px!important;
+  padding:3px 8px!important;
+}
+.role-tag.allowed{background:#e5f4e9!important;color:#107e3e!important}
+.role-tag.blocked{background:#fbeaea!important;color:#bb0000!important}
+
+/* Tables */
+.triple-table{
+  color:#1d2d3e!important;
+  background:#fff!important;
+}
+.triple-table th{
+  background:#f2f4f5!important;
+  color:#475b6b!important;
+  border-bottom:1px solid #cfd6dc!important;
+  padding:9px 10px!important;
+  font-family:"72","Segoe UI",Arial,sans-serif!important;
+  font-size:12px!important;
+}
+.triple-table td{
+  padding:9px 10px!important;
+  border-bottom:1px solid #e5e8eb!important;
+  font-family:"72","Segoe UI",Arial,sans-serif!important;
+}
+.triple-table tr:hover td{background:#f3f8fd!important}
+
+/* Forms */
+select{
+  background:#fff!important;
+  color:#1d2d3e!important;
+  border:1px solid #89919a!important;
+  border-radius:4px!important;
+  min-height:36px!important;
+  padding:7px 10px!important;
+}
+select:focus{
+  outline:2px solid rgba(10,110,209,.25);
+  border-color:#0a6ed1!important;
+}
+input[type="file"]{
+  background:#fff;
+  border:1px solid #89919a;
+  border-radius:4px;
+  padding:7px;
+  color:#1d2d3e;
+}
+input[type="checkbox"]{accent-color:#0a6ed1}
+
+/* Role selector */
+.role-selector{gap:8px!important}
+.role-btn{
+  background:#fff!important;
+  color:#1d2d3e!important;
+  border:1px solid #89919a!important;
+  border-radius:6px!important;
+  padding:11px 16px!important;
+  box-shadow:none!important;
+}
+.role-btn:hover{
+  border-color:#0a6ed1!important;
+  background:#f3f8fd!important;
+}
+.role-btn.selected{
+  border:2px solid #0a6ed1!important;
+  background:#eaf3fc!important;
+  color:#0a6ed1!important;
+}
+
+/* Protocol steps */
+.flow-steps{
+  gap:12px!important;
+}
+.flow-step{
+  background:#fff!important;
+  border:1px solid #d9dfe3!important;
+  border-radius:6px!important;
+  min-height:82px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+.flow-step.active{
+  border-color:#0a6ed1!important;
+  background:#eaf3fc!important;
+}
+.flow-step.done{
+  border-color:#107e3e!important;
+  background:#edf8f1!important;
+}
+.flow-step.error{
+  border-color:#bb0000!important;
+  background:#fff0f0!important;
+}
+.step-num{color:#1d2d3e!important;font-size:20px!important}
+.step-label{color:#475b6b!important}
+
+/* Event log */
+#event-log{
+  background:#fbfcfd;
+  border:1px solid #e1e5e8;
+  border-radius:4px;
+  padding:6px;
+  max-height:420px!important;
+}
+.event{border-radius:3px!important}
+.event.step{border-left-color:#0a6ed1!important;background:#f3f8fd!important}
+.event.step_done{border-left-color:#107e3e!important;background:#f1f9f4!important}
+.event.step_error{border-left-color:#bb0000!important;background:#fff3f3!important}
+.event.external{border-left-color:#6a3da5!important;background:#f7f3fb!important}
+.event.connected{border-left-color:#107e3e!important}
+
+/* External data */
+.ext-card{overflow:hidden!important}
+.ext-header{
+  background:#fff!important;
+  border-bottom:1px solid #e5e8eb!important;
+  padding:14px 16px!important;
+}
+.ext-body{padding:16px!important}
+.ext-status{
+  border-radius:12px!important;
+  padding:3px 9px!important;
+  border:1px solid transparent;
+}
+.ext-status.idle{background:#eef1f2!important;color:#5f6b77!important}
+.ext-status.loading{background:#e5f0fa!important;color:#0a6ed1!important}
+.ext-status.ok{background:#e5f4e9!important;color:#107e3e!important}
+.ext-status.error{background:#fbeaea!important;color:#bb0000!important}
+
+/* Code / technical output */
+#sim-result,.json-view,.code-block{
+  background:#f7f8f9!important;
+  color:#263746!important;
+  border:1px solid #d9dfe3!important;
+}
+#sim-result{border-radius:4px!important}
+.json-view{color:#155e75!important}
+.code-block{color:#155e75!important}
+
+/* iSHARE accordion */
+.ishare-step{
+  background:#fff!important;
+  border:1px solid #d9dfe3!important;
+  border-radius:6px!important;
+  box-shadow:var(--shadow)!important;
+}
+.ishare-step-header{
+  background:#fff!important;
+  padding:14px 16px!important;
+}
+.ishare-step-header:hover{background:#f7f9fa!important}
+.ishare-step-num{
+  width:30px!important;height:30px!important;
+  background:#0a6ed1!important;
+  border-radius:50%!important;
+}
+.ishare-step-body{background:#fafbfc!important}
+
+/* Building view */
+.bv-role{
+  color:#1d2d3e!important;
+  background:#fff!important;
+  border:1px solid #d9dfe3!important;
+  border-radius:5px!important;
+  padding:10px 12px!important;
+  margin-bottom:6px!important;
+  cursor:pointer;
+}
+.bv-role:hover{background:#f3f8fd!important;border-color:#0a6ed1!important}
+.bv-role.selected{
+  background:#eaf3fc!important;
+  color:#0a6ed1!important;
+  border-color:#0a6ed1!important;
+}
+.bv-legend-row{color:#475b6b!important}
+.bv-dot{border-radius:50%!important}
+
+/* Utility */
+.stat-row{
+  padding:9px 0!important;
+  border-bottom:1px solid #e5e8eb!important;
+}
+.empty{color:#6a7681!important}
+.sep{border-top-color:#d9dfe3!important}
+.spinner{
+  border-color:#d9dfe3!important;
+  border-top-color:#0a6ed1!important;
+}
+a{color:#0a6ed1}
+code{
+  color:#155e75;
+}
+
+/* Responsive */
+@media (max-width:900px){
+  main{padding:16px!important}
+  header{padding:0 16px!important}
+  nav{padding:0 12px!important}
+  nav button{padding:12px 13px!important}
+  .grid2,.grid3{grid-template-columns:1fr!important}
+  .grid4{grid-template-columns:1fr 1fr!important}
+}
+@media (max-width:560px){
+  .grid4{grid-template-columns:1fr!important}
+  .logo{font-size:15px!important}
+  header{padding:0 12px!important}
+  #status-text{display:none}
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <div class="logo">Nijhuis <span>DMI Dataspace</span> <span style="color:#5f6b77;font-weight:400;font-size:13px;">| PoC v2</span></div>
+  <div>
+    <span class="status-dot" id="ws-dot"></span>
+    <span id="status-text">Connecting...</span>
+    &nbsp;&nbsp;
+    <span id="fuseki-badge" class="tag">Fuseki: checking</span>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="switchTab('flow', this)">Data Flow</button>
+  <button onclick="switchTab('graphs', this)">Graph Browser</button>
+  <button onclick="switchTab('simulator', this)">Role Simulator</button>
+  <button onclick="switchTab('external', this)">External Data</button>
+  <button onclick="switchTab('ishare', this)">iSHARE Flow</button>
+  <button onclick="switchTab('building', this)">Building View</button>
+</nav>
+
+<main>
+<div class="fiori-page-title" style="margin:0 0 20px 0;"><div style="font-size:24px;font-weight:600;color:#1d2d3e;">Dataspace Operations</div><div style="font-size:13px;color:#5f6b77;margin-top:3px;">Nijhuis Bouw · DMI Ecosystem · Data provider & consumer</div></div>
+
+<div id="tab-flow" class="tab-pane active">
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <div class="card-title">Live Event Stream , WebSocket /ws/events</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="btn btn-sm btn-outline" onclick="clearLog()">Clear</button>
+          <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;">
+            <input type="checkbox" id="auto-scroll" checked> Auto-scroll
+          </label>
+          <span id="event-count" class="tag">0 events</span>
+        </div>
+        <div id="event-log"><div class="empty">Waiting for events…</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-title">Provider Info</div>
+        <div id="info-panel"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">IDS-RAM Protocol , 4-Step Flow</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.8;">
+          <div>① <strong style="color:var(--text)">GET /catalog</strong> , consumer discovers available assets</div>
+          <div>② <strong style="color:var(--text)">POST /negotiate</strong> , consumer claims role, gets contract</div>
+          <div>③ <strong style="color:var(--text)">POST /token</strong> , contract exchanged for signed JWT</div>
+          <div>④ <strong style="color:var(--text)">GET /data/{asset}</strong> , JWT used to pull role-filtered SPARQL data</div>
+        </div>
+        <hr class="sep">
+        <div class="card-title">Named Graph Architecture</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.8;">
+          <div><strong style="color:#4A6741">graph:spatial</strong> , coordinates, building label</div>
+          <div><strong style="color:#4472C4">graph:quantities</strong> , storeys, walls, slabs, columns</div>
+          <div><strong style="color:#B85C38">graph:materials</strong> , rebar, wall composition <em>(INTERNAL ONLY)</em></div>
+          <div><strong style="color:#B8892A">graph:compliance</strong> , load-bearing, function, phase</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-graphs" class="tab-pane">
+  <div class="panel" style="margin-bottom:16px">
+    <h2>Upload an IFC model</h2>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input type="file" id="ifc-file" accept=".ifc">
+      <button class="btn btn-green" id="upload-btn" onclick="uploadIFC()">Convert &amp; Load</button>
+      <span id="upload-status" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <div id="upload-result" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <h3>Named Graph Browser</h3>
+    <button class="btn btn-primary" onclick="loadGraphStats()">↻ Refresh Counts</button>
+  </div>
+  <div id="graph-cards" class="grid4">
+    <div class="empty" style="grid-column:1/-1">Loading graph stats from Fuseki…</div>
+  </div>
+  <div class="card" style="margin-top:16px;">
+    <div class="card-title">Browse Triples</div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <select id="graph-select">
+        <option value="spatial">graph:spatial</option>
+        <option value="quantities">graph:quantities</option>
+        <option value="materials">graph:materials (internal)</option>
+        <option value="compliance">graph:compliance</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="loadSample()">Load 8 sample triples</button>
+      <button class="btn btn-sm" style="background:#14532d;color:#86efac;" onclick="runPolicyCheck()">Policy leak check</button>
+    </div>
+    <div id="triple-display"><div class="empty">Select a graph and click Load</div></div>
+  </div>
+</div>
+
+<div id="tab-simulator" class="tab-pane">
+  <h3>Role Simulator , Execute Full IDS-RAM 4-Step Protocol</h3>
+  <div class="card">
+    <div class="card-title">Select Role</div>
+    <div class="role-selector">
+      <button class="role-btn selected" onclick="selectRole('traffic_advisor', this)">
+        Traffic Advisor<br><small style="color:var(--muted)">DAT.mobility / Goudappel</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('municipality', this)">
+        Municipality<br><small style="color:var(--muted)">Gemeente Apeldoorn</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('makelaar', this)">
+        Makelaar<br><small style="color:var(--muted)">broker · sale (future)</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('customer', this)">
+        Customer<br><small style="color:var(--muted)">buyer · sale (future)</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('kwaliteitsborger', this)">
+        Kwaliteitsborger<br><small style="color:var(--muted)">Wkb assurer (future)</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('owner', this)">
+        Owner<br><small style="color:var(--muted)">use · material passport (future)</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('internal', this)">
+        Internal<br><small style="color:var(--muted)">Nijhuis engineering</small>
+      </button>
+      <button class="role-btn" onclick="selectRole('unknown_role', this)">
+        ! Unknown Role<br><small style="color:var(--muted)">Tests 403 rejection</small>
+      </button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Asset</div>
+    <div style="display:flex;gap:10px;">
+      <select id="asset-select">
+        <option value="traffic_impact_data">traffic_impact_data</option>
+        <option value="permit_compliance_data">permit_compliance_data</option>
+        <option value="full_project_data">full_project_data</option>
+        <option value="sale_listing_data">sale_listing_data</option>
+        <option value="buyer_handover_data">buyer_handover_data</option>
+        <option value="quality_assurance_data">quality_assurance_data</option>
+        <option value="owner_passport_data">owner_passport_data</option>
+      </select>
+    </div>
+  </div>
+  <div class="flow-steps">
+    <div class="flow-step" id="fs1"><div class="step-num">1</div><div class="step-label">GET /catalog</div></div>
+    <div class="flow-step" id="fs2"><div class="step-num">2</div><div class="step-label">POST /negotiate</div></div>
+    <div class="flow-step" id="fs3"><div class="step-num">3</div><div class="step-label">POST /token</div></div>
+    <div class="flow-step" id="fs4"><div class="step-num">4</div><div class="step-label">GET /data</div></div>
+  </div>
+  <div style="display:flex;gap:10px;margin-bottom:16px;">
+    <button class="btn btn-green" id="run-btn" onclick="runSimulation()">Run Full Flow</button>
+    <button class="btn btn-outline btn-sm" onclick="clearSim()">Clear</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Output</div>
+    <div id="sim-result" style="color:var(--muted)">Click "Run Full Flow" to execute the IDS-RAM protocol…</div>
+  </div>
+</div>
+
+<div id="tab-external" class="tab-pane">
+  <h3>External Data Sources</h3>
+  <div class="grid2">
+    
+    <div class="ext-card">
+      <div class="ext-header">
+        <div>
+          <strong>PDOK BAG</strong><br>
+          <span style="font-size:11px;color:var(--muted)">Dutch building register , Example street, Example city</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="ext-status idle" id="pdok-status">idle</span>
+          <button class="btn btn-sm btn-primary" onclick="fetchExt('pdok')">Fetch</button>
+        </div>
+      </div>
+      <div class="ext-body">
+        <div class="json-view" id="pdok-result"></div>
+        <div id="pdok-summary" style="font-size:12px;color:var(--muted)">Fetches address + road data from national BAG register.</div>
+      </div>
+    </div>
+    
+    <div class="ext-card">
+      <div class="ext-header">
+        <div>
+          <strong>OpenStreetMap / Overpass</strong><br>
+          <span style="font-size:11px;color:var(--muted)">Roads around project bbox [52.098-52.105, 5.23-5.239]</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="ext-status idle" id="osm-status">idle</span>
+          <button class="btn btn-sm btn-primary" onclick="fetchExt('overpass')">Fetch</button>
+        </div>
+      </div>
+      <div class="ext-body">
+        <div class="json-view" id="osm-result"></div>
+        <div id="osm-summary" style="font-size:12px;color:var(--muted)">Fetches roads, highways within bounding box of construction site.</div>
+      </div>
+    </div>
+    
+    <div class="ext-card">
+      <div class="ext-header">
+        <div>
+          <strong>DMI PDX Catalogue</strong><br>
+          <span style="font-size:11px;color:var(--muted)">open.dmi.dexes.eu , live dataset listing</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="ext-status idle" id="dmi-status">idle</span>
+          <button class="btn btn-sm btn-primary" onclick="fetchExt('dmi-catalog')">Fetch</button>
+        </div>
+      </div>
+      <div class="ext-body">
+        <div class="json-view" id="dmi-result"></div>
+        <div id="dmi-summary" style="font-size:12px;color:var(--muted)">Saxion EORI: EU.EORI.NL008773609 (Active participant)</div>
+      </div>
+    </div>
+    
+    <div class="ext-card">
+      <div class="ext-header">
+        <div>
+          <strong>StreetSense/AirSense Datastation</strong><br>
+          <span style="font-size:11px;color:var(--muted)">Mobility Sensing , approved dataset (iSHARE)</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="ext-status idle" id="ss-status">idle</span>
+          <button class="btn btn-sm btn-amber" onclick="fetchExt('streetsense')">Probe</button>
+        </div>
+      </div>
+      <div class="ext-body">
+        <div class="json-view" id="ss-result"></div>
+        <div id="ss-summary" style="font-size:12px;color:var(--muted)">
+          Dataset ID: 8f7f7c91-0308-4d9d-bc84-2f8c69f0e1f5<br>
+          Content: traffic counts, speed, air quality (PM2.5/PM10), road temperature<br>
+          Requires iSHARE cert to fully authenticate , see iSHARE Flow tab.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-ishare" class="tab-pane">
+  <h3>iSHARE Production Authentication Flow</h3>
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-title">Approved Dataset</div>
+    <div id="ishare-dataset-info"><div class="empty">Loading…</div></div>
+  </div>
+  <div id="ishare-steps"><div class="empty">Loading steps…</div></div>
+  <div class="card" style="margin-top:16px;background:rgba(71,82,196,.1);border-color:rgba(71,82,196,.3);">
+    <div style="color:#a5b4fc;font-size:13px;">
+      <strong>To activate live iSHARE flow:</strong><br>
+      1. Obtain iSHARE client certificate from <a href="https://ar.dexes.eu" target="_blank" style="color:#64b5f6;">ar.dexes.eu</a><br>
+      2. Set <code style="background:var(--bg);padding:1px 4px;border-radius:3px;">SAXION_PRIVATE_KEY_PATH</code> environment variable<br>
+      3. Run <code style="background:var(--bg);padding:1px 4px;border-radius:3px;">python ishare_client.py</code> (see README §6)
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+const API = 'http://localhost:8000';
+let ws, eventCount = 0, selectedRole = 'traffic_advisor';
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'graphs') loadGraphStats();
+  if (name === 'ishare') loadIshareFlow();
+}
+
+function connectWS() {
+  ws = new WebSocket(`ws://localhost:8000/ws/events`);
+  ws.onopen = () => {
+    document.getElementById('ws-dot').className = 'status-dot ok';
+    document.getElementById('status-text').textContent = 'Connected';
+  };
+  ws.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === 'ping') return;
+    appendEvent(ev);
+  };
+  ws.onclose = () => {
+    document.getElementById('ws-dot').className = 'status-dot';
+    document.getElementById('status-text').textContent = 'Disconnected , reconnecting…';
+    setTimeout(connectWS, 3000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+function appendEvent(ev) {
+  const log = document.getElementById('event-log');
+  if (log.querySelector('.empty')) log.innerHTML = '';
+  eventCount++;
+  document.getElementById('event-count').textContent = `${eventCount} events`;
+
+  const ts = ev.ts ? ev.ts.slice(11, 19) : '';
+  const typeClass = ev.type || 'info';
+  const color = {step:'badge-blue', step_done:'badge-green', step_error:'badge-red',
+                  external:'badge-purple', connected:'badge-green'}[typeClass] || 'badge-amber';
+
+  let body = ev.detail || ev.msg || ev.error || '';
+  if (!body) {
+    const skip = ['type','ts','detail','msg'];
+    body = Object.entries(ev).filter(([k])=>!skip.includes(k))
+      .map(([k,v])=>`${k}=${JSON.stringify(v)}`).join('  ');
+  }
+
+  const el = document.createElement('div');
+  el.className = `event ${typeClass}`;
+  el.innerHTML = `<span class="event-ts">${ts}</span>
+    <span class="event-type"><span class="badge ${color}">${ev.type}</span></span>
+    <span class="event-body">${escHtml(body)}</span>`;
+  log.appendChild(el);
+
+  if (document.getElementById('auto-scroll').checked) {
+    log.scrollTop = log.scrollHeight;
+  }
+}
+
+function clearLog() { document.getElementById('event-log').innerHTML = '<div class="empty">Log cleared</div>'; eventCount = 0; document.getElementById('event-count').textContent = '0 events'; }
+
+async function loadInfo() {
+  try {
+    const [h, i] = await Promise.all([
+      fetch(`${API}/health`).then(r=>r.json()),
+      fetch(`${API}/info`).then(r=>r.json()),
+    ]);
+    document.getElementById('fuseki-badge').textContent =
+      `Fuseki: ${h.fuseki === 'ok' ? 'OK connected' : 'X unreachable'}`;
+    document.getElementById('fuseki-badge').style.background =
+      h.fuseki === 'ok' ? '#14532d' : '#450a0a';
+    document.getElementById('fuseki-badge').style.color =
+      h.fuseki === 'ok' ? '#86efac' : '#fca5a5';
+
+    document.getElementById('info-panel').innerHTML = `
+      <div class="stat-row"><span class="tag">Provider</span><strong>${i.provider}</strong></div>
+      <div class="stat-row"><span class="tag">EORI</span><code style="font-size:11px;">${i.eori}</code></div>
+      <div class="stat-row"><span class="tag">Project</span>${i.project}</div>
+      <div class="stat-row"><span class="tag">Municipality</span>${i.municipality}</div>
+      <div class="stat-row"><span class="tag">Graphs</span>${i.graphs.join(', ')}</div>
+      <div class="stat-row"><span class="tag">Roles</span>${i.roles.join(', ')}</div>
+      <div class="stat-row"><span class="tag">DMI</span><a href="${i.dmi_platform}" target="_blank" style="color:#64b5f6;font-size:11px;">open.dmi.dexes.eu</a></div>
+    `;
+  } catch(e) {
+    document.getElementById('info-panel').innerHTML = `<div class="empty" style="color:#ef4444;">Cannot reach connector at ${API}<br>Run: docker-compose up</div>`;
+  }
+}
+
+async function loadGraphStats() {
+  const el = document.getElementById('graph-cards');
+  el.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading…</div>';
+  try {
+    const data = await fetch(`${API}/graphs/stats`).then(r => r.json());
+    el.innerHTML = data.graphs.map(g => `
+      <div class="card graph-card ${g.name}" style="background:var(--panel);border-color:var(--border);">
+        <div class="card-title" style="color:${g.color};">graph:${g.name}</div>
+        <div class="triple-count" style="color:${g.color};">${g.triples < 0 ? ',' : g.triples.toLocaleString()}</div>
+        <div style="font-size:11px;color:var(--muted);">triples</div>
+        <div class="role-tags">
+          ${Object.entries(g.access).map(([role, ok]) =>
+            `<span class="role-tag ${ok?'allowed':'blocked'}">${ok?'OK':'X'} ${role.replace('_',' ')}</span>`
+          ).join('')}
+        </div>
+      </div>
+    `).join('');
+    document.getElementById('graph-cards').innerHTML += `
+      <div class="card" style="grid-column:1/-1;background:rgba(34,197,94,.05);border-color:rgba(34,197,94,.2);">
+        <strong style="color:#86efac;">Total: ${data.total.toLocaleString()} triples across 4 named graphs</strong>
+        <span style="color:var(--muted);font-size:12px;margin-left:12px;">graph:materials (${data.graphs.find(g=>g.name==='materials')?.triples||0} triples) is structurally inaccessible to external roles</span>
+      </div>`;
+  } catch(e) {
+    el.innerHTML = `<div class="empty" style="grid-column:1/-1;color:#ef4444;">Cannot reach Fuseki. Run: docker-compose up<br>${e.message}</div>`;
+  }
+}
+
+async function loadSample() {
+  const graph = document.getElementById('graph-select').value;
+  const el = document.getElementById('triple-display');
+  el.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  try {
+    const data = await fetch(`${API}/graphs/${graph}/sample`).then(r => r.json());
+    if (!data.triples?.length) { el.innerHTML = '<div class="empty">No triples found</div>'; return; }
+    el.innerHTML = `<table class="triple-table">
+      <tr><th>Subject</th><th>Predicate</th><th>Object</th></tr>
+      ${data.triples.map(t => `<tr>
+        <td>${shortUri(t.s)}</td>
+        <td>${shortUri(t.p)}</td>
+        <td>${shortUri(t.o)}</td>
+      </tr>`).join('')}
+    </table>`;
+  } catch(e) { el.innerHTML = `<div class="empty" style="color:#ef4444;">${e.message}</div>`; }
+}
+
+async function runPolicyCheck() {
+  const el = document.getElementById('triple-display');
+  el.innerHTML = '<div class="empty"><span class="spinner"></span> Running policy check…</div>';
+  try {
+    const d = await fetch(`${API}/graphs/policy-check`).then(r => r.json());
+    el.innerHTML = `<div style="padding:16px;">
+      <div style="font-size:15px;font-weight:700;color:${d.verdict==='SECURE'?'#86efac':'#fca5a5'};margin-bottom:12px;">
+        ${d.verdict}
+      </div>
+      <div class="stat-row"><span class="tag">graph:materials has data</span><strong>${d.materials_data_exists ? 'OK Yes' : 'X No'}</strong></div>
+      <div class="stat-row"><span class="tag">External roles can access it</span><strong style="color:#86efac;">${d.external_roles_can_access ? '! YES , LEAK' : 'OK NO , Blocked by SPARQL view'}</strong></div>
+      ${d.sample ? `<div style="margin-top:12px;font-size:12px;color:var(--muted);">Sample triple from graph:materials (exists but blocked):<br><code style="color:#a5f3fc;">${escHtml(JSON.stringify(d.sample))}</code></div>` : ''}
+    </div>`;
+  } catch(e) { el.innerHTML = `<div class="empty" style="color:#ef4444;">${e.message}</div>`; }
+}
+
+const ROLE_ASSET = {
+  traffic_advisor:  'traffic_impact_data',
+  municipality:     'permit_compliance_data',
+  internal:         'full_project_data',
+  makelaar:         'sale_listing_data',
+  customer:         'buyer_handover_data',
+  kwaliteitsborger: 'quality_assurance_data',
+  owner:            'owner_passport_data',
+};
+const ROLE_ORG = {
+  traffic_advisor:  'DAT.mobility_Goudappel',
+  municipality:     'Gemeente_Apeldoorn',
+  internal:         'Nijhuis_Bouw_Internal',
+  makelaar:         'Makelaardij_Voorbeeld',
+  customer:         'Koper_Voorbeeld',
+  kwaliteitsborger: 'Kwaliteitsborger_Wkb',
+  owner:            'Gebouweigenaar',
+};
+function selectRole(role, btn) {
+  selectedRole = role;
+  document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  if (ROLE_ASSET[role]) document.getElementById('asset-select').value = ROLE_ASSET[role];
+}
+
+function setStep(n, state) {
+  for (let i = 1; i <= 4; i++)
+    document.getElementById(`fs${i}`).className = 'flow-step' + (i < n ? ' done' : i === n ? ` ${state}` : '');
+}
+
+function clearSim() {
+  document.getElementById('sim-result').textContent = 'Click "Run Full Flow" to execute the IDS-RAM protocol…';
+  document.getElementById('sim-result').style.color = 'var(--muted)';
+  for (let i = 1; i <= 4; i++) document.getElementById(`fs${i}`).className = 'flow-step';
+}
+
+async function runSimulation() {
+  const asset = document.getElementById('asset-select').value;
+  const role = selectedRole;
+  const org = ROLE_ORG[role] || 'Unknown_Org';
+  const out = document.getElementById('sim-result');
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  out.style.color = 'var(--text)';
+  out.textContent = '';
+
+  function log(txt, color='') { out.textContent += txt + '\n'; if(color) {} out.scrollTop = out.scrollHeight; }
+
+  try {
+
+    setStep(1, 'active');
+    log('═══════════════════════════════════════════════════════');
+    log(`ROLE:   ${role}`);
+    log(`ASSET:  ${asset}`);
+    log(`ORG:    ${org}`);
+    log('═══════════════════════════════════════════════════════\n');
+    log('[Step 1] GET /catalog ...');
+    const catalog = await fetch(`${API}/catalog`).then(r=>r.json());
+    log(`  Provider:  ${catalog.provider}`);
+    log(`  Assets:    ${Object.keys(catalog.assets).join(', ')}\n`);
+    setStep(2, 'active');
+
+    log('[Step 2] POST /negotiate ...');
+    const negResp = await fetch(`${API}/negotiate`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({asset_id: asset, requester_role: role, organisation: org})
+    });
+    if (!negResp.ok) {
+      const err = await negResp.json();
+      log(`  X HTTP ${negResp.status}: ${err.detail}`);
+      setStep(2, 'error');
+      log('\n[RESULT] Access DENIED , role not permitted for this asset');
+      btn.disabled = false; return;
+    }
+    const contract = await negResp.json();
+    log(`  Status:           ${contract.status}`);
+    log(`  Contract ID:      ${contract.contract_id.slice(0,8)}...`);
+    log(`  Graphs permitted: ${contract.graphs_permitted.join(', ')}\n`);
+    setStep(3, 'active');
+
+    log('[Step 3] POST /token ...');
+    const tokenResp = await fetch(`${API}/token`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({contract_id: contract.contract_id})
+    });
+    const tokenData = await tokenResp.json();
+    log(`  Token: ${tokenData.access_token.slice(0,40)}...`);
+    log(`  Graphs in token: ${tokenData.graphs.join(', ')}\n`);
+    setStep(4, 'active');
+
+    log('[Step 4] GET /data/' + asset + ' ...');
+    const dataResp = await fetch(`${API}/data/${asset}`, {
+      headers: {'Authorization': `Bearer ${tokenData.access_token}`}
+    });
+    const data = await dataResp.json();
+    log(`\n  ─────────────────────────────────────────────`);
+    log(`  DATA RECEIVED BY ${role.toUpperCase()}`);
+    log(`  ─────────────────────────────────────────────`);
+    for (const row of (data.results || [])) {
+      for (const [k, v] of Object.entries(row)) {
+        log(`    ${k}: ${shortUri(v)}`);
+      }
+    }
+    log(`\n  Graphs accessed:  ${data.graphs_accessed?.join(', ')}`);
+    log(`  Graphs blocked:   ${data.graphs_blocked?.join(', ')}`);
+    log(`\n  Policy: ${data.policy_note}`);
+    setStep(4, 'done');
+
+    const NO_MATERIALS_ROLES = ['traffic_advisor','municipality','makelaar','customer','kwaliteitsborger'];
+    const str = JSON.stringify(data).toLowerCase();
+    if (NO_MATERIALS_ROLES.includes(role)) {
+      log('\n  ─────────────────────────────────────────────');
+      log('  POLICY ENFORCEMENT TESTS (FR1: materials must not leak)');
+      log('  ─────────────────────────────────────────────');
+      const tests = [
+        ['rebar cover NOT in response',   !str.includes('rebar')],
+        ['wall material NOT in response', !str.includes('beton') && !str.includes('concrete')],
+        ['absorptance NOT in response',   !str.includes('absorptance')],
+        ['materials graph is blocked',     (data.graphs_blocked||[]).includes('materials')],
+        ['coordinates ARE in response',    str.includes('lat')],
+      ];
+      for (const [desc, pass] of tests) log(`  [${pass ? 'PASS' : 'FAIL'}]  ${desc}`);
+      const allPass = tests.every(([,p])=>p);
+      log(`\n  ${allPass ? 'OK ALL POLICY TESTS PASSED' : 'X POLICY VIOLATION DETECTED'}`);
+    } else if (role === 'owner') {
+      log('\n  ─────────────────────────────────────────────');
+      log('  MATERIAL PASSPORT CHECK (owner is the one external role allowed materials)');
+      log('  ─────────────────────────────────────────────');
+      const hasMat = (data.graphs_accessed||[]).includes('materials');
+      log(`  [${hasMat ? 'PASS' : 'FAIL'}]  materials graph IS disclosed to owner`);
+      log(`  [${!(data.graphs_accessed||[]).includes('compliance') ? 'PASS' : 'FAIL'}]  compliance graph is NOT disclosed to owner`);
+    }
+
+    log('\n═══════════════════════════════════════════════════════');
+    log('Flow complete.');
+
+  } catch(e) {
+    log(`\nERROR: ${e.message}`, '#ef4444');
+    log('Make sure connector is running: docker-compose up');
+    for (let i = 1; i <= 4; i++) if (document.getElementById(`fs${i}`).className.includes('active'))
+      document.getElementById(`fs${i}`).className = 'flow-step error';
+  }
+  btn.disabled = false;
+}
+
+async function fetchExt(source) {
+  const map = {pdok:'pdok', overpass:'osm', 'dmi-catalog':'dmi', streetsense:'ss'};
+  const id = map[source] || source;
+  const statusEl = document.getElementById(`${id}-status`);
+  const resultEl = document.getElementById(`${id}-result`);
+  const summaryEl = document.getElementById(`${id}-summary`);
+
+  statusEl.textContent = 'fetching…';
+  statusEl.className = 'ext-status loading';
+  resultEl.style.display = 'none';
+
+  try {
+    const data = await fetch(`${API}/external/${source}`).then(r => r.json());
+    statusEl.textContent = data.error ? 'error' : 'ok';
+    statusEl.className = `ext-status ${data.error ? 'error' : 'ok'}`;
+
+    resultEl.textContent = JSON.stringify(data, null, 2);
+    resultEl.style.display = 'block';
+
+    if (data.error) {
+      summaryEl.innerHTML = `<span style="color:#fca5a5;">! ${data.error}</span><br><span>${data.note || ''}</span>`;
+    } else if (source === 'pdok' && data.results) {
+      summaryEl.innerHTML = `<strong style="color:#86efac;">OK ${data.results.length} results from PDOK BAG</strong>`;
+    } else if (source === 'overpass' && data.way_count !== undefined) {
+      summaryEl.innerHTML = `<strong style="color:#86efac;">OK ${data.way_count} road segments found near project site</strong>`;
+    } else if (source === 'dmi-catalog') {
+      summaryEl.innerHTML = `<strong style="color:#86efac;">OK DMI PDX: ${data.total || '?'} total datasets</strong>`;
+    } else if (source === 'streetsense') {
+      const s = data.probe?.http_status;
+      summaryEl.innerHTML = s
+        ? `<strong style="color:${s < 400 ? '#86efac' : '#fcd34d'}">Datastation responded: HTTP ${s} ${data.probe?.requires_auth ? '(auth required , iSHARE cert needed)' : ''}</strong>`
+        : `<span style="color:#fca5a5;">Not reachable from current network</span>`;
+    }
+  } catch(e) {
+    statusEl.textContent = 'error';
+    statusEl.className = 'ext-status error';
+    summaryEl.innerHTML = `<span style="color:#fca5a5;">Cannot reach connector: ${e.message}</span>`;
+  }
+}
+
+async function loadIshareFlow() {
+  const el = document.getElementById('ishare-steps');
+  if (el.innerHTML !== '<div class="empty">Loading steps…</div>') return;
+  try {
+    const data = await fetch(`${API}/ishare/flow`).then(r => r.json());
+    document.getElementById('ishare-dataset-info').innerHTML = `
+      <div class="grid2">
+        <div class="stat-row"><span class="tag">Dataset</span><strong>${data.title}</strong></div>
+        <div class="stat-row"><span class="tag">Consumer</span><code>${data.consumer_eori}</code></div>
+      </div>
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;">
+        ${data.dataset_content.map(c=>`<span class="tag">${c}</span>`).join('')}
+      </div>`;
+
+    el.innerHTML = data.steps.map(s => `
+      <div class="ishare-step">
+        <div class="ishare-step-header" onclick="toggleStep(this)">
+          <div class="ishare-step-num">${s.step}</div>
+          <div>
+            <strong>${s.name}</strong>
+            <span class="tag" style="margin-left:8px;">${s.method}</span>
+            ${s.url ? `<span style="font-size:11px;color:var(--muted);margin-left:8px;">${s.url}</span>` : ''}
+          </div>
+          <span style="margin-left:auto;color:var(--muted);">▼</span>
+        </div>
+        <div class="ishare-step-body">
+          <div class="code-block">${escHtml(JSON.stringify(s, null, 2))}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    el.innerHTML = `<div class="empty" style="color:#ef4444;">Cannot load , is connector running? ${e.message}</div>`;
+  }
+}
+
+function toggleStep(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+function shortUri(uri) {
+  if (!uri) return '';
+  const prefixes = {
+    'https://nijhuis.nl/project/': 'nij:',
+    'https://nijhuis.nl/props/':   'props:',
+    'https://nijhuis.nl/quantities/': 'quant:',
+    'https://nijhuis.nl/materials/':  'mat:',
+    'https://nijhuis.nl/compliance/': 'comp:',
+    'https://w3id.org/bot#':        'bot:',
+    'http://www.w3.org/1999/02/22-rdf-syntax-ns#': 'rdf:',
+    'http://www.w3.org/2000/01/rdf-schema#': 'rdfs:',
+  };
+  for (const [full, short] of Object.entries(prefixes)) {
+    if (uri.startsWith(full)) return short + uri.slice(full.length);
+  }
+  return uri.length > 60 ? uri.slice(0, 57) + '…' : uri;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+connectWS();
+loadInfo();
+setInterval(loadInfo, 15000);
+</script>
+
+<div id="tab-building" class="tab-pane">
+  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+
+    
+    <div style="width:190px;flex-shrink:0;">
+      <div class="card">
+        <div class="card-title">Select Role</div>
+        <div class="bv-role" id="bvr-traffic" onclick="setBVRole('traffic_advisor',this)">
+          Traffic Advisor
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">spatial + quantities</div>
+        </div>
+        <div class="bv-role" id="bvr-municipality" onclick="setBVRole('municipality',this)">
+          Municipality
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">+ compliance</div>
+        </div>
+        <div class="bv-role" id="bvr-internal" onclick="setBVRole('internal',this)">
+          Internal
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">+ materials (all)</div>
+        </div>
+        <div style="border-top:1px dashed var(--border);margin:10px 0 6px;"></div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">lifecycle extension (future work)</div>
+        <div class="bv-role" id="bvr-makelaar" onclick="setBVRole('makelaar',this)">
+          Makelaar
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">spatial + quantities</div>
+        </div>
+        <div class="bv-role" id="bvr-customer" onclick="setBVRole('customer',this)">
+          Customer
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">spatial + quantities</div>
+        </div>
+        <div class="bv-role" id="bvr-kwaliteitsborger" onclick="setBVRole('kwaliteitsborger',this)">
+          Kwaliteitsborger
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">+ compliance</div>
+        </div>
+        <div class="bv-role" id="bvr-owner" onclick="setBVRole('owner',this)">
+          Owner
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">+ materials (passport)</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0;">
+        <div class="card-title">Graph Legend</div>
+        <div class="bv-legend-row"><span class="bv-dot" style="background:#4A6741"></span>graph:spatial</div>
+        <div class="bv-legend-row"><span class="bv-dot" style="background:#4472C4"></span>graph:quantities</div>
+        <div class="bv-legend-row"><span class="bv-dot" style="background:#B8892A"></span>graph:compliance</div>
+        <div class="bv-legend-row"><span class="bv-dot" style="background:#B85C38"></span>graph:materials</div>
+        <div class="bv-legend-row"><span class="bv-dot" style="background:#555;"></span>Blocked / hidden</div>
+      </div>
+    </div>
+
+    
+    <div style="flex:1;min-width:320px;">
+      <div class="card" style="padding:20px 20px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;">Sample project</div>
+          <span id="bv-role-badge" class="badge badge-blue" style="font-size:12px;padding:4px 10px;">traffic_advisor</span>
+        </div>
+        <svg id="bv-svg" viewBox="0 0 420 520" xmlns="http://www.w3.org/2000/svg"
+             style="width:100%;max-width:460px;display:block;margin:0 auto;">
+
+          
+          <defs>
+            <pattern id="hatch-mat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#B85C38" stroke-width="1.5"/>
+            </pattern>
+            <pattern id="hatch-comp" width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect width="6" height="6" fill="#B8892A" opacity="0.15"/>
+              <line x1="0" y1="3" x2="6" y2="3" stroke="#B8892A" stroke-width="0.8"/>
+            </pattern>
+          </defs>
+
+          
+          <g id="bv-layer-spatial">
+            <circle cx="210" cy="18" r="5" fill="#4A6741"/>
+            <line x1="210" y1="23" x2="210" y2="38" stroke="#4A6741" stroke-width="1.5"/>
+            <text x="220" y="22" fill="#4A6741" font-size="10" font-family="monospace">52.1012°N  5.2345°E</text>
+          </g>
+
+          
+          <g id="bv-label-spatial">
+            <text x="210" y="52" fill="#c8d8c0" font-size="11" text-anchor="middle" font-weight="600">Sample building</text>
+          </g>
+
+          
+          <g id="bv-shell">
+            
+            <rect x="60" y="60" width="300" height="400" rx="3"
+                  fill="#0f1117" stroke="#4A6741" stroke-width="2.5" id="bv-outer-rect"/>
+            
+            <path d="M 50 60 L 210 32 L 370 60 Z" fill="#1a2a1a" stroke="#4A6741" stroke-width="2" id="bv-roof"/>
+            
+            <rect x="45" y="460" width="330" height="18" rx="2"
+                  fill="#1a1d27" stroke="#4A6741" stroke-width="1.5" id="bv-foundation"/>
+            <text x="210" y="474" fill="#4A6741" font-size="9" text-anchor="middle" font-family="monospace">FOUNDATION</text>
+          </g>
+
+          
+          <g id="bv-layer-quantities-slabs">
+            
+            <rect x="60" y="104" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="148" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="192" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="236" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="280" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="324" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="368" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            <rect x="60" y="412" width="300" height="5" fill="#4472C4" opacity="0.7"/>
+            
+            <text x="52" y="86"  fill="#4472C4" font-size="8" text-anchor="end">9F</text>
+            <text x="52" y="130" fill="#4472C4" font-size="8" text-anchor="end">8F</text>
+            <text x="52" y="174" fill="#4472C4" font-size="8" text-anchor="end">7F</text>
+            <text x="52" y="218" fill="#4472C4" font-size="8" text-anchor="end">6F</text>
+            <text x="52" y="262" fill="#4472C4" font-size="8" text-anchor="end">5F</text>
+            <text x="52" y="306" fill="#4472C4" font-size="8" text-anchor="end">4F</text>
+            <text x="52" y="350" fill="#4472C4" font-size="8" text-anchor="end">3F</text>
+            <text x="52" y="394" fill="#4472C4" font-size="8" text-anchor="end">2F</text>
+            <text x="52" y="438" fill="#4472C4" font-size="8" text-anchor="end">1F</text>
+          </g>
+
+          
+          <g id="bv-layer-quantities-walls">
+            
+            
+            <line x1="150" y1="64" x2="150" y2="104" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="64" x2="210" y2="104" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="64" x2="280" y2="104" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="109" x2="150" y2="148" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="109" x2="210" y2="148" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="109" x2="280" y2="148" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="153" x2="150" y2="192" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="153" x2="210" y2="192" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="153" x2="280" y2="192" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="197" x2="150" y2="236" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="197" x2="210" y2="236" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="197" x2="280" y2="236" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="241" x2="150" y2="280" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="241" x2="210" y2="280" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="241" x2="280" y2="280" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="285" x2="150" y2="324" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="285" x2="210" y2="324" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="285" x2="280" y2="324" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="329" x2="150" y2="368" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="329" x2="210" y2="368" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="329" x2="280" y2="368" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="373" x2="150" y2="412" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="373" x2="210" y2="412" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="373" x2="280" y2="412" stroke="#4472C4" stroke-width="1.5"/>
+            
+            <line x1="150" y1="417" x2="150" y2="456" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="210" y1="417" x2="210" y2="456" stroke="#4472C4" stroke-width="1.5"/>
+            <line x1="280" y1="417" x2="280" y2="456" stroke="#4472C4" stroke-width="1.5"/>
+          </g>
+
+          
+          
+          <g id="bv-layer-compliance">
+            
+            <rect x="60" y="64"  width="12" height="40" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="109" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="153" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="197" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="241" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="285" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="329" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="373" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="60" y="417" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            
+            <rect x="348" y="64"  width="12" height="40" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="109" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="153" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="197" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="241" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="285" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="329" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="373" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            <rect x="348" y="417" width="12" height="39" fill="#B8892A" opacity="0.55"/>
+            
+            <text x="395" y="90"  fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="134" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="178" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="222" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="266" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="310" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="354" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="398" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+            <text x="395" y="442" fill="#B8892A" font-size="8" font-weight="700">LB</text>
+          </g>
+
+          
+          
+          <g id="bv-layer-materials">
+            
+            <rect x="60" y="60" width="18" height="400" fill="url(#hatch-mat)" opacity="0.8"/>
+            
+            <rect x="342" y="60" width="18" height="400" fill="url(#hatch-mat)" opacity="0.8"/>
+            
+            <rect x="90" y="200" width="240" height="70" rx="4" fill="#1a1117" stroke="#B85C38" stroke-width="1"/>
+            <text x="210" y="220" fill="#B85C38" font-size="10" text-anchor="middle" font-weight="700">MATERIAL SPECS [INTERNAL]</text>
+            <text x="210" y="236" fill="#c8a090" font-size="9" text-anchor="middle" font-family="monospace">Wall: Beton C30/37</text>
+            <text x="210" y="250" fill="#c8a090" font-size="9" text-anchor="middle" font-family="monospace">Rebar cover: 25mm</text>
+            <text x="210" y="264" fill="#c8a090" font-size="9" text-anchor="middle" font-family="monospace">Absorptance: 0.65</text>
+          </g>
+
+          
+          <g id="bv-layer-quantities-labels">
+            <text x="210" y="488" fill="#4472C4" font-size="9" text-anchor="middle" font-family="monospace">
+              Walls: 90 total  |  External: 46  |  Slabs: 71  |  Columns: 52
+            </text>
+          </g>
+
+          
+          <rect id="bv-block-materials" x="60" y="60" width="300" height="400"
+                fill="#0f1117" opacity="0" pointer-events="none"/>
+          <rect id="bv-block-compliance" x="60" y="60" width="300" height="400"
+                fill="#0f1117" opacity="0" pointer-events="none"/>
+
+          
+          <g id="bv-blocked-mat-label" opacity="0">
+            <rect x="90" y="200" width="240" height="58" rx="4" fill="#1a1117" stroke="#444" stroke-width="1"/>
+            <text x="210" y="224" fill="#555" font-size="10" text-anchor="middle">graph:materials</text>
+            <text x="210" y="242" fill="#444" font-size="9" text-anchor="middle" font-family="monospace">Blocked , internal only</text>
+          </g>
+          <g id="bv-blocked-comp-label" opacity="0">
+            <text x="395" y="90" fill="#444" font-size="8" font-weight="700">,</text>
+          </g>
+
+        </svg>
+      </div>
+    </div>
+
+    
+    <div style="width:200px;flex-shrink:0;">
+      <div class="card">
+        <div class="card-title">Data Received</div>
+        <div id="bv-data-panel">
+          <div class="bv-data-section" id="bvd-spatial">
+            <div class="bv-section-header" style="color:#4A6741;">● graph:spatial</div>
+            <div class="bv-data-row"><span>lat</span><span>52.1012</span></div>
+            <div class="bv-data-row"><span>lon</span><span>5.2345</span></div>
+            <div class="bv-data-row"><span>label</span><span>Example street</span></div>
+          </div>
+          <div class="bv-data-section" id="bvd-quantities">
+            <div class="bv-section-header" style="color:#4472C4;">● graph:quantities</div>
+            <div class="bv-data-row"><span>storeys</span><span>9</span></div>
+            <div class="bv-data-row"><span>walls</span><span>90</span></div>
+            <div class="bv-data-row"><span>external</span><span>46</span></div>
+            <div class="bv-data-row"><span>slabs</span><span>71</span></div>
+            <div class="bv-data-row"><span>columns</span><span>52</span></div>
+          </div>
+          <div class="bv-data-section" id="bvd-compliance">
+            <div class="bv-section-header" style="color:#B8892A;">● graph:compliance</div>
+            <div class="bv-data-row"><span>LB walls</span><span>90</span></div>
+            <div class="bv-data-row"><span>function</span><span>Bearing</span></div>
+          </div>
+          <div class="bv-data-section" id="bvd-materials">
+            <div class="bv-section-header" style="color:#B85C38;">● graph:materials</div>
+            <div class="bv-data-row"><span>material</span><span>Beton C30</span></div>
+            <div class="bv-data-row"><span>rebar</span><span>25mm</span></div>
+            <div class="bv-data-row"><span>absorpt.</span><span>0.65</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0;">
+        <div class="card-title">Policy Result</div>
+        <div id="bv-policy" style="font-size:12px;line-height:1.7;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<style>
+.bv-role { padding:10px 12px; border-radius:6px; border:2px solid var(--border);
+  cursor:pointer; margin-bottom:8px; transition:all .2s; font-size:13px; }
+.bv-role:hover { border-color:#64b5f6; }
+.bv-role.selected { border-color:#64b5f6; background:rgba(100,181,246,.1); color:#64b5f6; }
+.bv-legend-row { display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;color:var(--muted); }
+.bv-dot { width:10px;height:10px;border-radius:50%;flex-shrink:0; }
+.bv-data-section { margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border); }
+.bv-data-section:last-child { border-bottom:none;margin-bottom:0; }
+.bv-section-header { font-size:11px;font-weight:600;margin-bottom:4px; }
+.bv-data-row { display:flex;justify-content:space-between;font-size:11px;
+  font-family:monospace;padding:1px 0;color:var(--muted); }
+.bv-data-row span:last-child { color:var(--text); }
+.bv-blocked .bv-data-row span { color:#444 !important; }
+.bv-blocked .bv-section-header { color:#444 !important; }
+.bv-blocked .bv-section-header::before { content:''; }
+</style>
+
+<script>
+const BV_ROLE_GRAPHS = {
+  traffic_advisor:  ['spatial','quantities'],
+  municipality:     ['spatial','quantities','compliance'],
+  internal:         ['spatial','quantities','compliance','materials'],
+  makelaar:         ['spatial','quantities'],
+  customer:         ['spatial','quantities'],
+  kwaliteitsborger: ['spatial','quantities','compliance'],
+  owner:            ['spatial','quantities','materials'],
+};
+
+const BV_ROLE_COLORS = {
+  traffic_advisor:  '#3b82f6',
+  municipality:     '#f59e0b',
+  internal:         '#22c55e',
+  makelaar:         '#3b82f6',
+  customer:         '#3b82f6',
+  kwaliteitsborger: '#f59e0b',
+  owner:            '#22c55e',
+};
+const BV_BADGE_BG = {
+  traffic_advisor:  '#1e3a5f', makelaar: '#1e3a5f', customer: '#1e3a5f',
+  municipality:     '#451a03', kwaliteitsborger: '#451a03',
+  internal:         '#14532d', owner: '#14532d',
+};
+
+function setBVRole(role, el) {
+  document.querySelectorAll('.bv-role').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+
+  const allowed = BV_ROLE_GRAPHS[role];
+  const badge = document.getElementById('bv-role-badge');
+  badge.textContent = role;
+  badge.style.background = BV_BADGE_BG[role] || '#14532d';
+  badge.style.color = BV_ROLE_COLORS[role] || '#e5e7eb';
+
+  const hasMat  = allowed.includes('materials');
+  const hasComp = allowed.includes('compliance');
+
+  setLayerVis('bv-layer-materials',           hasMat ? 1 : 0);
+  setLayerVis('bv-blocked-mat-label',         hasMat ? 0 : 1);
+  document.getElementById('bv-block-materials').setAttribute('opacity', hasMat ? 0 : 0.75);
+
+  setLayerVis('bv-layer-compliance',          hasComp ? 1 : 0);
+  setLayerVis('bv-blocked-comp-label',        hasComp ? 0 : 1);
+  document.getElementById('bv-block-compliance').setAttribute('opacity', 0);
+
+  const lbEls = document.querySelectorAll('#bv-layer-compliance text');
+  lbEls.forEach(t => t.setAttribute('opacity', hasComp ? 1 : 0));
+  const lbRects = document.querySelectorAll('#bv-layer-compliance rect');
+  lbRects.forEach(r => r.setAttribute('opacity', hasComp ? 0.55 : 0));
+
+  updateBVDataPanel(role, allowed);
+
+  const blocked = ['spatial','quantities','compliance','materials'].filter(g => !allowed.includes(g));
+  const policy = document.getElementById('bv-policy');
+  policy.innerHTML = allowed.map(g => `<div style="color:${gColor(g)};">OK ${g}</div>`).join('')
+    + blocked.map(g => `<div style="color:#555;">X ${g} <span style="font-size:10px;">(blocked)</span></div>`).join('');
+}
+
+function setLayerVis(id, opacity) {
+  const el = document.getElementById(id);
+  if (el) el.setAttribute('opacity', opacity);
+}
+
+function gColor(g) {
+  return {spatial:'#4A6741', quantities:'#4472C4', compliance:'#B8892A', materials:'#B85C38'}[g] || '#888';
+}
+
+function updateBVDataPanel(role, allowed) {
+  ['spatial','quantities','compliance','materials'].forEach(g => {
+    const el = document.getElementById('bvd-' + g);
+    if (!el) return;
+    if (allowed.includes(g)) {
+      el.classList.remove('bv-blocked');
+    } else {
+      el.classList.add('bv-blocked');
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('bvr-traffic');
+  if (btn) { btn.classList.add('selected'); setBVRole('traffic_advisor', btn); }
+});
+
+async function uploadIFC(){
+  const inp=document.getElementById('ifc-file');
+  const st=document.getElementById('upload-status');
+  const res=document.getElementById('upload-result');
+  if(!inp.files.length){ st.textContent='Choose an .ifc file first'; return; }
+  const f=inp.files[0];
+  st.textContent='Converting '+f.name+' \u2026 (large files take a moment)';
+  res.textContent='';
+  const fd=new FormData(); fd.append('file', f);
+  try{
+    const r=await fetch(`${API}/upload-ifc`,{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok){ st.textContent='Error: '+(d.detail||('HTTP '+r.status)); return; }
+    st.textContent='Loaded '+d.filename+' \u2014 '+d.total+' quads';
+    res.textContent='spatial '+d.counts.spatial+' \u00b7 quantities '+d.counts.quantities+' \u00b7 compliance '+d.counts.compliance+' \u00b7 materials '+d.counts.materials;
+    if(typeof loadGraphStats==='function') loadGraphStats();
+    if(typeof loadInfo==='function') loadInfo();
+  }catch(e){ st.textContent='Upload failed: '+e; }
+}
+
+</script>
+
+</body>
+</html>

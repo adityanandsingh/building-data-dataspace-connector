@@ -1,0 +1,175 @@
+{
+ "project": {
+  "ifc_path": "sample.ifc",
+  "name": "Sample building",
+  "number": "000000",
+  "street": "",
+  "city": "",
+  "municipality": "Example Municipality",
+  "municipality_eori": "EU.EORI.NL000000000",
+  "provider_name": "Example Construction B.V.",
+  "provider_eori": "EU.EORI.NL000000000",
+  "bbox_wgs84": [
+   52.098,
+   5.23,
+   52.105,
+   5.239
+  ]
+ },
+ "connector": {
+  "host": "localhost",
+  "port": 8000,
+  "secret_key": "change-me",
+  "token_expiry_hours": 1
+ },
+ "assets": {
+  "traffic_impact_data": {
+   "description": "Building spatial and quantity data for traffic impact assessment",
+   "required_role": "traffic_advisor",
+   "format": "application/sparql-results+json"
+  },
+  "permit_compliance_data": {
+   "description": "Building compliance data for municipal building permit review",
+   "required_role": "municipality",
+   "format": "application/sparql-results+json"
+  },
+  "full_project_data": {
+   "description": "Full project data including sensitive materials specifications — internal use only",
+   "required_role": "internal",
+   "format": "application/sparql-results+json"
+  },
+  "sale_listing_data": {
+   "description": "Spatial and quantity data (areas, layout) for a broker to list the property at sale — no compliance, no materials",
+   "required_role": "makelaar",
+   "format": "application/sparql-results+json",
+   "lifecycle_phase": "sale (future work)"
+  },
+  "buyer_handover_data": {
+   "description": "Spatial and quantity data for a prospective buyer — no compliance, no materials",
+   "required_role": "customer",
+   "format": "application/sparql-results+json",
+   "lifecycle_phase": "sale (future work)"
+  },
+  "quality_assurance_data": {
+   "description": "Spatial, quantity and compliance data for the independent building-quality assurer under the Wkb",
+   "required_role": "kwaliteitsborger",
+   "format": "application/sparql-results+json",
+   "lifecycle_phase": "construction / handover (future work)"
+  },
+  "owner_passport_data": {
+   "description": "Spatial, quantity and materials data as a material passport for the building's owner — the one external role with a legitimate materials claim",
+   "required_role": "owner",
+   "format": "application/sparql-results+json",
+   "lifecycle_phase": "use (future work)"
+  }
+ },
+ "roles": {
+  "traffic_advisor": {
+   "graphs": [
+    "spatial",
+    "quantities"
+   ],
+   "example_org": "DAT.mobility_Goudappel",
+   "example_eori": "EU.EORI.NL000000000"
+  },
+  "municipality": {
+   "graphs": [
+    "spatial",
+    "quantities",
+    "compliance"
+   ],
+   "example_org": "Gemeente_Apeldoorn",
+   "example_eori": "EU.EORI.NL000000000"
+  },
+  "internal": {
+   "graphs": [
+    "spatial",
+    "quantities",
+    "materials",
+    "compliance"
+   ],
+   "example_org": "Nijhuis_Bouw_Internal"
+  },
+  "makelaar": {
+   "graphs": [
+    "spatial",
+    "quantities"
+   ],
+   "example_org": "Makelaardij_Voorbeeld",
+   "lifecycle_phase": "sale (future work)"
+  },
+  "customer": {
+   "graphs": [
+    "spatial",
+    "quantities"
+   ],
+   "example_org": "Koper_Voorbeeld",
+   "lifecycle_phase": "sale (future work)"
+  },
+  "kwaliteitsborger": {
+   "graphs": [
+    "spatial",
+    "quantities",
+    "compliance"
+   ],
+   "example_org": "Kwaliteitsborger_Wkb",
+   "lifecycle_phase": "construction / handover (future work)"
+  },
+  "owner": {
+   "graphs": [
+    "spatial",
+    "quantities",
+    "materials"
+   ],
+   "example_org": "Gebouweigenaar",
+   "lifecycle_phase": "use (future work)"
+  }
+ },
+ "dmi": {
+  "ecosystem_name": "DMI — Digitaal Stelsel voor Bouw",
+  "platform_url": "https://open.dmi.dexes.eu",
+  "ar_ui_url": "https://ar-ui.dexes.eu",
+  "ar_api_url": "https://ar.dexes.eu",
+  "ishare_satellite_eori": "EU.EORI.NL000000000",
+  "dmi_facilitair_eori": "EU.EORI.NL000000000",
+  "connector_provider_eori": "EU.EORI.NL000000000",
+  "connector_provider_name": "Luminis Technologies B.V.",
+  "saxion_eori": "EU.EORI.NL000000000",
+  "saxion_status": "Active",
+  "saxion_idp_user_id": "<your-id>",
+  "approved_datasets": {
+   "streetSenseAirSense": {
+    "dataset_id": "<your-id>",
+    "title": "StreetSense en AirSense Data 2025 Gemeente Apeldoorn",
+    "publisher_name": "Mobility Sensing",
+    "publisher_eori": "EU.EORI.NL000000000",
+    "connector_provider": "Luminis Technologies B.V.",
+    "connector_provider_eori": "EU.EORI.NL000000000",
+    "datastation_url": "https://datastation.multitenant.dmi.informationgrid.io",
+    "licence": "CC-BY-4.0",
+    "approval_date": "2026-05-08",
+    "access_type": "DMI.DataAccess",
+    "content": [
+     "traffic counts",
+     "average speed",
+     "road surface temperature",
+     "road condition",
+     "fine dust (PM2.5, PM10)",
+     "air temperature",
+     "air pressure",
+     "air humidity"
+    ],
+    "location": "Apeldoorn, Netherlands"
+   }
+  }
+ },
+ "external_data": {
+  "bag_sparql": "https://bag.basisregistraties.overheid.nl/sparql",
+  "pdok_locatieserver": "https://api.pdok.nl/bzk/locatieserver/search/v3_1/suggest",
+  "pdok_bag_wfs": "https://api.pdok.nl/lv/bag/wfs/v2_0",
+  "overpass_api": "https://overpass-api.de/api/interpreter",
+  "ndw_speeds_url": "https://opendata.ndw.nu/trafficspeed.json.gz",
+  "ndw_api_v4": "https://data.ndw.nu/api/rest/static-road-data/traffic-speeds/v4/current-state",
+  "dmi_pdx_catalog": "https://open.dmi.dexes.eu/nl/search/dataset/query/{city}/filters/-/page/1"
+ }
+}

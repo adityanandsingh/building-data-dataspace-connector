@@ -1,0 +1,17 @@
+services:
+
+  connector:
+    build: .
+    container_name: nijhuis-poc-v2
+    ports:
+      - "8000:8000"
+    environment:
+      TRIG_FILE: /app/building_graphs.trig
+    volumes:
+      - .:/app
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
